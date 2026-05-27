@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Attention Kernel Support Matrix — Ampere · Hopper · Blackwell</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161922;
+    --panel-2: #1c2030;
+    --border: #2a2f3e;
+    --text: #e6e9ef;
+    --text-dim: #9aa3b2;
+    --text-faint: #6b7280;
+    --accent: #7c9eff;
+    --ampere: #8b5cf6;
+    --hopper: #06b6d4;
+    --blackwell: #f59e0b;
+    --consumer: #ec4899;
+    --green: #10b981;
+    --green-soft: rgba(16, 185, 129, 0.15);
+    --yellow: #eab308;
+    --yellow-soft: rgba(234, 179, 8, 0.18);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.15);
+    --blue: #3b82f6;
+    --blue-soft: rgba(59, 130, 246, 0.15);
+    --gray: #6b7280;
+    --gray-soft: rgba(107, 114, 128, 0.12);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 32px 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .container { max-width: 1500px; margin: 0 auto; }
+
+  header { margin-bottom: 24px; }
+  h1 {
+    font-size: 24px;
+    font-weight: 600;
+    margin: 0 0 6px 0;
+    letter-spacing: -0.02em;
+  }
+  .subtitle { color: var(--text-dim); font-size: 13px; margin: 0; }
+
+  .controls {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 20px 0 16px 0;
+    padding: 12px 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .control-group { display: flex; gap: 8px; align-items: center; }
+  .control-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+  }
+  .pill {
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text-dim);
+    font-size: 11px;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s;
+    font-weight: 500;
+    font-family: inherit;
+  }
+  .pill:hover { color: var(--text); border-color: var(--accent); }
+  .pill.active {
+    background: var(--accent);
+    color: #0f1115;
+    border-color: var(--accent);
+  }
+
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-left: auto;
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: bold;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 12px;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    background: var(--panel-2);
+    z-index: 2;
+    font-weight: 600;
+    text-align: center;
+    padding: 0;
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+
+  thead th:last-child { border-right: none; }
+
+  .arch-group {
+    padding: 6px 8px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 700;
+    border-bottom: 1px solid var(--border);
+  }
+  .arch-ampere { color: var(--ampere); background: rgba(139, 92, 246, 0.08); }
+  .arch-hopper { color: var(--hopper); background: rgba(6, 182, 212, 0.08); }
+  .arch-blackwell-dc { color: var(--blackwell); background: rgba(245, 158, 11, 0.08); }
+  .arch-blackwell-consumer { color: var(--consumer); background: rgba(236, 72, 153, 0.08); }
+
+  .sm-header {
+    padding: 8px 6px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-right: 1px solid var(--border);
+    min-width: 78px;
+  }
+  .sm-header:last-child { border-right: none; }
+  .sm-header .gpu-name {
+    display: block;
+    color: var(--text);
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    margin-bottom: 2px;
+  }
+  .sm-header .sm-tag {
+    display: block;
+    color: var(--text-faint);
+    font-size: 9px;
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+  }
+
+  .kernel-col {
+    text-align: left;
+    padding: 10px 14px;
+    background: var(--panel-2);
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    border-right: 1px solid var(--border);
+    min-width: 220px;
+    max-width: 260px;
+  }
+  thead .kernel-col { z-index: 3; }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+  }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(124, 158, 255, 0.04); }
+  tbody tr:hover .kernel-col { background: #1f2333; }
+
+  tbody td {
+    padding: 0;
+    text-align: center;
+    border-right: 1px solid var(--border);
+    height: 42px;
+  }
+  tbody td:last-child { border-right: none; }
+
+  .kernel-name {
+    font-weight: 600;
+    color: var(--text);
+    font-size: 12px;
+  }
+  .kernel-meta {
+    font-size: 10px;
+    color: var(--text-faint);
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    margin-top: 2px;
+  }
+
+  .cell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 26px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: help;
+    position: relative;
+  }
+
+  .cell-full {
+    background: var(--green-soft);
+    color: var(--green);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+  }
+  .cell-inference {
+    background: var(--blue-soft);
+    color: var(--blue);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+  }
+  .cell-partial {
+    background: var(--yellow-soft);
+    color: var(--yellow);
+    border: 1px solid rgba(234, 179, 8, 0.3);
+  }
+  .cell-none {
+    background: var(--red-soft);
+    color: var(--red);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+  }
+  .cell-unknown {
+    background: var(--gray-soft);
+    color: var(--gray);
+    border: 1px solid rgba(107, 114, 128, 0.3);
+  }
+
+  .footnote-ref {
+    font-size: 9px;
+    color: var(--text-faint);
+    margin-left: 2px;
+    vertical-align: super;
+    font-weight: 500;
+  }
+
+  .tooltip {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0a0c12;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 5px;
+    font-size: 11px;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 10;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    font-weight: 400;
+  }
+  .cell:hover .tooltip { opacity: 1; }
+
+  .footnotes {
+    margin-top: 24px;
+    padding: 18px 22px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .footnotes h2 {
+    font-size: 13px;
+    margin: 0 0 12px 0;
+    color: var(--text);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+  }
+  .footnotes ol {
+    margin: 0;
+    padding-left: 24px;
+    color: var(--text-dim);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .footnotes li { margin-bottom: 6px; }
+  .footnotes code {
+    background: var(--panel-2);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 11px;
+    color: var(--accent);
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+  }
+
+  .filter-hidden { display: none; }
+
+  @media (max-width: 768px) {
+    body { padding: 16px 8px; font-size: 12px; }
+    h1 { font-size: 18px; }
+    .legend { margin-left: 0; width: 100%; }
+    .kernel-col { min-width: 160px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Attention Kernel Support Matrix</h1>
+    <p class="subtitle">NVIDIA Ampere · Hopper · Blackwell — May 2026</p>
+  </header>
+
+  <div class="controls">
+    <div class="control-group">
+      <span class="control-label">Filter:</span>
+      <button class="pill active" data-filter="all">All</button>
+      <button class="pill" data-filter="attention">Attention only</button>
+      <button class="pill" data-filter="training">Training-relevant</button>
+      <button class="pill" data-filter="moe">MoE / GEMM</button>
+    </div>
+    <div class="legend">
+      <span class="legend-item"><span class="legend-swatch cell-full">✓</span> training + inference</span>
+      <span class="legend-item"><span class="legend-swatch cell-inference">◐</span> inference only</span>
+      <span class="legend-item"><span class="legend-swatch cell-partial">!</span> partial / rebuild</span>
+      <span class="legend-item"><span class="legend-swatch cell-none">✕</span> unsupported</span>
+      <span class="legend-item"><span class="legend-swatch cell-unknown">?</span> unknown</span>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table id="matrix">
+      <thead>
+        <tr>
+          <th class="kernel-col" rowspan="2">Kernel / Library</th>
+          <th class="arch-group arch-ampere" colspan="3">Ampere</th>
+          <th class="arch-group arch-hopper" colspan="2">Hopper</th>
+          <th class="arch-group arch-blackwell-dc" colspan="3">Blackwell (Datacenter)</th>
+          <th class="arch-group arch-blackwell-consumer" colspan="3">Blackwell (Consumer / Workstation)</th>
+        </tr>
+        <tr>
+          <th class="sm-header"><span class="gpu-name">A100</span><span class="sm-tag">SM80</span></th>
+          <th class="sm-header"><span class="gpu-name">A6000 / 3090</span><span class="sm-tag">SM86</span></th>
+          <th class="sm-header"><span class="gpu-name">A10 / A10G</span><span class="sm-tag">SM86</span></th>
+          <th class="sm-header"><span class="gpu-name">H100 / H200 / H20</span><span class="sm-tag">SM90a</span></th>
+          <th class="sm-header"><span class="gpu-name">GH200</span><span class="sm-tag">SM90a</span></th>
+          <th class="sm-header"><span class="gpu-name">B100 / B200</span><span class="sm-tag">SM100</span></th>
+          <th class="sm-header"><span class="gpu-name">GB200</span><span class="sm-tag">SM100a</span></th>
+          <th class="sm-header"><span class="gpu-name">B300</span><span class="sm-tag">SM103</span></th>
+          <th class="sm-header"><span class="gpu-name">RTX 5090 / 5080</span><span class="sm-tag">SM120</span></th>
+          <th class="sm-header"><span class="gpu-name">RTX PRO Blackwell</span><span class="sm-tag">SM120</span></th>
+          <th class="sm-header"><span class="gpu-name">GB10 / DGX Spark</span><span class="sm-tag">SM121</span></th>
+        </tr>
+      </thead>
+      <tbody id="matrix-body"></tbody>
+    </table>
+  </div>
+
+  <div class="footnotes">
+    <h2>Footnotes</h2>
+    <ol>
+      <li>FA2 README only advertises Ampere/Ada/Hopper; <code>setup.py</code> compiles SM100/110/120 with CUDA ≥12.8 + correct <code>TORCH_CUDA_ARCH_LIST</code>. Runs on Blackwell but with SM80-class MMAs — no TMEM/tcgen05 speedup. Pre-built Blackwell wheels only third-party.</li>
+      <li>FA4 SM120 forward-only — <code>FlashAttentionForwardSm120</code> exists; no <code>FlashAttentionBackwardSm120</code>. Inference only on RTX 50-series / RTX PRO Blackwell.</li>
+      <li>xformers <code>cutlass_blackwell</code> in v0.0.33+ but typically needs source build with proper arch list; Issue #1395 still open.</li>
+      <li>SDPA Flash on SM120 needs PyTorch nightly cu128/cu129/cu130 or source build; stable 2.9 SM120 incomplete.</li>
+      <li>FA4 on Ampere uses Sm80 — works, FA2-class perf with CuTe-DSL JIT advantage. Backward exists for Sm80.</li>
+      <li>TK 2.0 on Ampere uses original SM80 kernel set; BF16/FP8/MXFP8/NVFP4 GEMMs and Blackwell-attention need SM90/SM100.</li>
+      <li>TK Blackwell attention uses tcgen05.mma + TMEM — does NOT run on SM120.</li>
+      <li>FLA on SM100 has open bwd bugs (#607 GatedDeltaNet); main works but Mamba3 SISO bwd 38× regression vs Hopper.</li>
+      <li>SM121 generally untested; PyTorch cu130 nightly + cuDNN 9.18+ most reliable. FlashMLA + FA4 lack SM121 dispatch.</li>
+      <li>DeepGEMM main does not target SM120; PRs open. Use cuBLAS or CUTLASS-SM120F for FP8 GEMM on RTX 50-series.</li>
+      <li>DeepEP main lists only SM80/90; B200 slower than H100 in low-latency mode (#576). Use LMSYS fork or NVIDIA TRTLLM EP on GB200.</li>
+      <li>state-spaces/mamba CUDA kernels need manual rebuild; SM80-class instructions after. FlashInfer Blackwell <code>selective_state_update</code> (#2387) is production B200 path.</li>
+      <li>SageAttention v2++ on B200 builds from source; no official wheel; CUDA ≥12.8.</li>
+      <li>SageAttention v3 currently SM120-only; SM100 on roadmap (#237).</li>
+    </ol>
+  </div>
+</div>
+
+<script>
+const kernels = [
+  { name: 'FA2', meta: 'Dao-AILab/flash-attention', cat: ['attention','training'],
+    cells: ['f','f','f','f','f',{s:'p',fn:1},{s:'p',fn:1},{s:'p',fn:1},{s:'p',fn:1},{s:'p',fn:1},{s:'p',fn:9}] },
+  { name: 'FA3', meta: 'hopper/, C++/CUTLASS', cat: ['attention','training'],
+    cells: ['n','n','n','f','f','n','n','n','n','n','n'] },
+  { name: 'FA4', meta: 'flash_attn/cute/ · CuTeDSL', cat: ['attention','training'],
+    cells: [{s:'i',fn:5},{s:'i',fn:5},{s:'i',fn:5},'f','f','f','f','f',{s:'i',fn:2},{s:'i',fn:2},'u'] },
+  { name: 'Liger Kernel', meta: 'linkedin/Liger-Kernel · Triton', cat: ['training'],
+    cells: ['f','f','f','f','f','f','f','f','f','f','u'] },
+  { name: 'Quack', meta: 'Dao-AILab/quack · CuTe-DSL', cat: ['training'],
+    cells: ['n','n','n','f','f','f','f','f','f','f','u'] },
+  { name: 'CuTe-DSL / cutile', meta: 'NVIDIA CUTLASS 4.x', cat: ['training'],
+    cells: ['f','f','f','f','f','f','f','f','f','f','p'] },
+  { name: 'xformers mem_eff', meta: 'facebookresearch/xformers', cat: ['attention','training'],
+    cells: ['f','f','f','f','f',{s:'p',fn:3},{s:'p',fn:3},{s:'p',fn:3},{s:'p',fn:3},{s:'p',fn:3},'u'] },
+  { name: 'PyTorch SDPA · Flash', meta: 'torch.nn.functional.sdpa', cat: ['attention','training'],
+    cells: ['f','f','f','f','f','f','f','f',{s:'p',fn:4},{s:'p',fn:4},{s:'p',fn:9}] },
+  { name: 'PyTorch SDPA · cuDNN', meta: 'cuDNN backend ≥9.18', cat: ['attention','training'],
+    cells: ['f','f','f','f','f','f','f','f','f','f',{s:'p',fn:9}] },
+  { name: 'PyTorch SDPA · Efficient', meta: 'xformers-derived', cat: ['attention','training'],
+    cells: ['f','f','f','f','f','f','f','f','f','f','p'] },
+  { name: 'FlexAttention (Triton)', meta: 'torch.nn.attention', cat: ['attention','training'],
+    cells: ['f','f','f','f','f','f','f','f','f','f','p'] },
+  { name: 'FlexAttention (FA4)', meta: 'CuTeDSL JIT · Mar 2026', cat: ['attention','training'],
+    cells: ['n','n','n','f','f','f','f','f','i','i','n'] },
+  { name: 'ThunderKittens 2.0', meta: 'HazyResearch/ThunderKittens', cat: ['attention','training'],
+    cells: [{s:'f',fn:6},{s:'f',fn:6},{s:'f',fn:6},'f','f','f','f','f',{s:'p',fn:7},{s:'p',fn:7},'u'] },
+  { name: 'Flash Linear Attention', meta: 'fla-org/flash-linear-attention', cat: ['attention','training'],
+    cells: ['f','f','f','f','f',{s:'p',fn:8},{s:'p',fn:8},{s:'p',fn:8},'f','f','u'] },
+  { name: 'FlashMLA', meta: 'deepseek-ai/FlashMLA', cat: ['attention'],
+    cells: ['n','n','n','f','f','f','f','f','n','n','n'] },
+  { name: 'DeepGEMM', meta: 'deepseek-ai/DeepGEMM · FP8', cat: ['moe'],
+    cells: ['n','n','n','f','f','f','f','f',{s:'p',fn:10},{s:'p',fn:10},'n'] },
+  { name: 'DeepEP', meta: 'deepseek-ai/DeepEP · MoE', cat: ['moe'],
+    cells: ['f','f','f','f','f',{s:'p',fn:11},{s:'p',fn:11},{s:'p',fn:11},'n','n','n'] },
+  { name: 'Mamba selective_scan', meta: 'state-spaces/mamba · CUDA', cat: ['attention','training'],
+    cells: ['f','f','f','f','f',{s:'p',fn:12},{s:'p',fn:12},{s:'p',fn:12},{s:'p',fn:12},{s:'p',fn:12},{s:'p',fn:12}] },
+  { name: 'Mamba2 chunk_scan', meta: 'Triton · multi-platform', cat: ['attention','training'],
+    cells: ['f','f','f','f','f','f','f','f','f','f','p'] },
+  { name: 'causal-conv1d', meta: 'CUDA · manual rebuild', cat: ['training'],
+    cells: ['f','f','f','f','f',{s:'p',fn:12},{s:'p',fn:12},{s:'p',fn:12},{s:'p',fn:12},{s:'p',fn:12},{s:'p',fn:12}] },
+  { name: 'cuDNN attention 9.18+', meta: 'NVIDIA cudnn-frontend', cat: ['attention','training'],
+    cells: ['f','f','f','f','f','f','f','f','f','f','f'] },
+  { name: 'TransformerEngine', meta: 'NVIDIA/TransformerEngine ≥2.14', cat: ['attention','training'],
+    cells: ['f','f','f','f','f','f','f','f','f','f','u'] },
+  { name: 'SageAttention v2++', meta: 'thu-ml · INT8/FP8', cat: ['attention'],
+    cells: ['i','i','i','i','i',{s:'i',fn:13},{s:'i',fn:13},{s:'i',fn:13},'i','i','u'] },
+  { name: 'SageAttention v3', meta: 'thu-ml · Blackwell FP4', cat: ['attention'],
+    cells: ['n','n','n','n','n',{s:'i',fn:14},{s:'i',fn:14},{s:'i',fn:14},'i','i','p'] },
+  { name: 'Native Sparse Attention', meta: 'fla-org/native-sparse-attention · Triton', cat: ['attention','training'],
+    cells: ['f','f','f','f','f','f','f','f','f','f','p'] },
+  { name: 'Mosaic (legacy)', meta: 'Composer · superseded', cat: ['attention','training'],
+    cells: ['f','f','f','f','f','p','p','p','p','p','u'] },
+];
+
+const STATUS = {
+  f: { cls: 'cell-full', sym: '✓', label: 'training + inference' },
+  i: { cls: 'cell-inference', sym: '◐', label: 'inference only / fwd-only' },
+  p: { cls: 'cell-partial', sym: '!', label: 'partial / rebuild needed' },
+  n: { cls: 'cell-none', sym: '✕', label: 'unsupported' },
+  u: { cls: 'cell-unknown', sym: '?', label: 'unknown / untested' },
+};
+
+function renderCell(cell) {
+  const isObj = typeof cell === 'object';
+  const status = isObj ? cell.s : cell;
+  const fn = isObj ? cell.fn : null;
+  const s = STATUS[status];
+  const tip = s.label + (fn ? ` · footnote ${fn}` : '');
+  const fnTag = fn ? `<span class="footnote-ref">${fn}</span>` : '';
+  return `<span class="cell ${s.cls}">${s.sym}${fnTag}<span class="tooltip">${tip}</span></span>`;
+}
+
+function render(filter) {
+  const tbody = document.getElementById('matrix-body');
+  tbody.innerHTML = kernels.map(k => {
+    const shown = filter === 'all' || k.cat.includes(filter);
+    const rowClass = shown ? '' : 'filter-hidden';
+    const cellsHtml = k.cells.map(c => `<td>${renderCell(c)}</td>`).join('');
+    return `<tr class="${rowClass}">
+      <td class="kernel-col">
+        <div class="kernel-name">${k.name}</div>
+        <div class="kernel-meta">${k.meta}</div>
+      </td>
+      ${cellsHtml}
+    </tr>`;
+  }).join('');
+}
+
+document.querySelectorAll('.pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    render(btn.dataset.filter);
+  });
+});
+
+render('all');
+</script>
+</body>
+</html>
